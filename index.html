@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multiple SSO FECA — Status board</title>
+<style>
+  :root{
+    --bg:#0F1115;
+    --surface:#171A20;
+    --surface-2:#1D2026;
+    --border:#2A2E37;
+    --text:#E8E6E1;
+    --text-dim:#8B8F99;
+    --amber:#F2A623;
+    --amber-bg:#2A2316;
+    --green:#3DDC84;
+    --green-bg:#16261D;
+    --red:#FF5C5C;
+    --red-bg:#2A1818;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Mono','SF Mono',Consolas,monospace;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:980px;margin:0 auto;}
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  h1{
+    font-size:18px;
+    font-weight:500;
+    margin:0;
+    font-family:-apple-system,'Segoe UI',sans-serif;
+    letter-spacing:0.2px;
+  }
+  .sub{font-size:12px;color:var(--text-dim);}
+  .progress{
+    display:flex;
+    gap:3px;
+    height:6px;
+    border-radius:3px;
+    overflow:hidden;
+    margin:14px 0 24px;
+    background:var(--surface-2);
+  }
+  .progress div{transition:flex 0.3s ease;}
+  .board{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+  }
+  @media (max-width:720px){
+    .board{grid-template-columns:1fr;}
+  }
+  .col{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:12px;
+    min-height:120px;
+    display:flex;
+    flex-direction:column;
+  }
+  .col-head{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+    padding:0 2px;
+    font-family:-apple-system,'Segoe UI',sans-serif;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .col-name{font-size:13px;color:var(--text-dim);}
+  .col-count{font-size:13px;color:var(--text-dim);margin-left:auto;}
+  .dropzone{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-height:60px;
+    border-radius:8px;
+    padding:2px;
+    transition:background 0.15s ease;
+  }
+  .dropzone.drag-over{background:rgba(255,255,255,0.04);}
+  .card{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    border-radius:8px;
+    padding:8px 10px;
+    font-size:13px;
+    cursor:grab;
+    user-select:none;
+    border:1px solid transparent;
+    animation:pop 0.15s ease;
+  }
+  .card:active{cursor:grabbing;}
+  .card.dragging{opacity:0.4;}
+  @keyframes pop{from{transform:scale(0.96);opacity:0.4;}to{transform:scale(1);opacity:1;}}
+  .col[data-key="ongoing"] .card{background:var(--amber-bg);color:var(--amber);}
+  .col[data-key="done"] .card{background:var(--green-bg);color:var(--green);}
+  .col[data-key="issue"] .card{background:var(--red-bg);color:var(--red);}
+  .card .code{flex:1;letter-spacing:0.3px;}
+  .card .grip{opacity:0.4;font-size:11px;}
+  .card .rm{
+    background:none;border:none;color:inherit;opacity:0.45;
+    cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;
+    border-radius:4px;font-family:inherit;
+  }
+  .card .rm:hover{opacity:1;background:rgba(255,255,255,0.08);}
+  .move-btns{display:flex;gap:2px;}
+  .move-btns button{
+    background:none;border:none;color:inherit;opacity:0.45;
+    cursor:pointer;font-size:12px;padding:2px 4px;border-radius:4px;
+    font-family:inherit;
+  }
+  .move-btns button:hover{opacity:1;background:rgba(255,255,255,0.08);}
+  .move-btns button:disabled{opacity:0.15;cursor:default;}
+  .move-btns button:disabled:hover{background:none;}
+  .add-row{
+    display:flex;
+    gap:6px;
+    margin-top:10px;
+  }
+  .add-row input{
+    flex:1;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:6px;
+    padding:7px 9px;
+    font-size:12px;
+    font-family:inherit;
+    text-transform:uppercase;
+  }
+  .add-row input:focus{outline:1px solid var(--text-dim);}
+  .add-row button{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    border-radius:6px;
+    padding:7px 12px;
+    font-size:12px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .add-row button:hover{color:var(--text);border-color:var(--text-dim);}
+  .empty-hint{
+    font-size:12px;
+    color:var(--text-dim);
+    text-align:center;
+    padding:14px 0;
+    opacity:0.5;
+  }
+  footer{
+    display:flex;
+    justify-content:flex-end;
+    margin-top:16px;
+  }
+  .reset-btn{
+    background:none;
+    border:none;
+    color:var(--text-dim);
+    font-size:11px;
+    cursor:pointer;
+    font-family:-apple-system,'Segoe UI',sans-serif;
+    text-decoration:underline;
+    opacity:0.7;
+  }
+  .reset-btn:hover{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Multiple SSO FECA</h1>
+    <span class="sub" id="totalCount">15 operating companies</span>
+  </header>
+  <div class="progress" id="progressBar"></div>
+
+  <div class="board" id="board">
+    <div class="col" data-key="ongoing">
+      <div class="col-head">
+        <span class="dot" style="background:var(--amber)"></span>
+        <span class="col-name">On-going</span>
+        <span class="col-count" id="count-ongoing">0</span>
+      </div>
+      <div class="dropzone" id="zone-ongoing"></div>
+      <div class="add-row">
+        <input type="text" id="input-ongoing" placeholder="add code" maxlength="10">
+        <button onclick="addCard('ongoing')">+</button>
+      </div>
+    </div>
+
+    <div class="col" data-key="done">
+      <div class="col-head">
+        <span class="dot" style="background:var(--green)"></span>
+        <span class="col-name">Done</span>
+        <span class="col-count" id="count-done">0</span>
+      </div>
+      <div class="dropzone" id="zone-done"></div>
+      <div class="add-row">
+        <input type="text" id="input-done" placeholder="add code" maxlength="10">
+        <button onclick="addCard('done')">+</button>
+      </div>
+    </div>
+
+    <div class="col" data-key="issue">
+      <div class="col-head">
+        <span class="dot" style="background:var(--red)"></span>
+        <span class="col-name">Issue</span>
+        <span class="col-count" id="count-issue">0</span>
+      </div>
+      <div class="dropzone" id="zone-issue"></div>
+      <div class="add-row">
+        <input type="text" id="input-issue" placeholder="add code" maxlength="10">
+        <button onclick="addCard('issue')">+</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <button class="reset-btn" onclick="resetBoard()">reset to default</button>
+  </footer>
+</div>
+
+<script>
+const STORAGE_KEY = 'feca-sso-board-state';
+const COLS = ['ongoing','done','issue'];
+
+const DEFAULT_STATE = [
+  {code:'CFEC', col:'ongoing'}, {code:'CEC', col:'ongoing'}, {code:'EREC', col:'ongoing'},
+  {code:'GEC', col:'ongoing'}, {code:'GCEC', col:'ongoing'}, {code:'OKE', col:'ongoing'},
+  {code:'SECO', col:'ongoing'}, {code:'TEC', col:'ongoing'}, {code:'TCEC', col:'ongoing'},
+  {code:'WFEC', col:'ongoing'},
+  {code:'FKEC', col:'done'}, {code:'LCEC', col:'done'}, {code:'PREC', col:'done'}, {code:'SVEC', col:'done'},
+  {code:'CHEL', col:'issue'}
+];
+
+let state = [];
+let draggedId = null;
+
+function uid(){ return 'c'+Math.random().toString(36).slice(2,9); }
+
+async function loadState(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY);
+    if(res && res.value){
+      state = JSON.parse(res.value);
+      return;
+    }
+  }catch(e){}
+  state = DEFAULT_STATE.map(d => ({id: uid(), code: d.code, col: d.col}));
+  await saveState();
+}
+
+async function saveState(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    console.error('save failed', e);
+  }
+}
+
+function render(){
+  COLS.forEach(col => {
+    const zone = document.getElementById('zone-'+col);
+    zone.innerHTML = '';
+    const items = state.filter(c => c.col === col);
+    document.getElementById('count-'+col).textContent = items.length;
+
+    if(items.length === 0){
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = 'drop here';
+      zone.appendChild(hint);
+    }
+
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.draggable = true;
+      card.dataset.id = item.id;
+
+      card.addEventListener('dragstart', () => {
+        draggedId = item.id;
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        draggedId = null;
+      });
+
+      const grip = document.createElement('span');
+      grip.className = 'grip';
+      grip.textContent = '⠿';
+
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'code';
+      codeSpan.textContent = item.code;
+
+      const moveBtns = document.createElement('div');
+      moveBtns.className = 'move-btns';
+      const idx = COLS.indexOf(col);
+
+      const leftBtn = document.createElement('button');
+      leftBtn.textContent = '‹';
+      leftBtn.disabled = idx === 0;
+      leftBtn.setAttribute('aria-label', 'move left');
+      leftBtn.onclick = () => moveCard(item.id, COLS[idx-1]);
+
+      const rightBtn = document.createElement('button');
+      rightBtn.textContent = '›';
+      rightBtn.disabled = idx === COLS.length-1;
+      rightBtn.setAttribute('aria-label', 'move right');
+      rightBtn.onclick = () => moveCard(item.id, COLS[idx+1]);
+
+      moveBtns.appendChild(leftBtn);
+      moveBtns.appendChild(rightBtn);
+
+      const rmBtn = document.createElement('button');
+      rmBtn.className = 'rm';
+      rmBtn.textContent = '×';
+      rmBtn.setAttribute('aria-label', 'remove ' + item.code);
+      rmBtn.onclick = () => removeCard(item.id);
+
+      card.appendChild(grip);
+      card.appendChild(codeSpan);
+      card.appendChild(moveBtns);
+      card.appendChild(rmBtn);
+      zone.appendChild(card);
+    });
+  });
+
+  const total = state.length;
+  document.getElementById('totalCount').textContent = total + ' operating companies';
+
+  const counts = COLS.map(c => state.filter(x => x.col === c).length);
+  const bar = document.getElementById('progressBar');
+  bar.innerHTML = '';
+  const colors = {ongoing:'var(--amber)', done:'var(--green)', issue:'var(--red)'};
+  COLS.forEach((c, i) => {
+    if(counts[i] === 0) return;
+    const seg = document.createElement('div');
+    seg.style.flex = counts[i];
+    seg.style.background = colors[c];
+    bar.appendChild(seg);
+  });
+}
+
+async function moveCard(id, newCol){
+  const item = state.find(c => c.id === id);
+  if(item){
+    item.col = newCol;
+    render();
+    await saveState();
+  }
+}
+
+async function removeCard(id){
+  state = state.filter(c => c.id !== id);
+  render();
+  await saveState();
+}
+
+async function addCard(col){
+  const input = document.getElementById('input-'+col);
+  const val = input.value.trim().toUpperCase();
+  if(!val) return;
+  state.push({id: uid(), code: val, col: col});
+  input.value = '';
+  render();
+  await saveState();
+}
+
+COLS.forEach(col => {
+  document.getElementById('input-'+col).addEventListener('keydown', e => {
+    if(e.key === 'Enter') addCard(col);
+  });
+});
+
+COLS.forEach(col => {
+  const zone = document.getElementById('zone-'+col);
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragleave', () => {
+    zone.classList.remove('drag-over');
+  });
+  zone.addEventListener('drop', async e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    if(draggedId){
+      await moveCard(draggedId, col);
+    }
+  });
+});
+
+async function resetBoard(){
+  if(!confirm('Reset board to default state? This will discard your changes.')) return;
+  state = DEFAULT_STATE.map(d => ({id: uid(), code: d.code, col: d.col}));
+  render();
+  await saveState();
+}
+
+loadState().then(render);
+</script>
+</body>
+</html>
